@@ -82,8 +82,9 @@
       <div class="sentence" id="sentence"></div>
       <div class="row">
         <button id="speakBtn">Speak</button>
+        <button id="spaceBtn">Space</button>
         <button id="clearSentence">Clear</button>
-        <span class="mut">Hold a sign steady for about 1 second to add it.</span>
+        <span class="mut">Hold a sign steady for about 1 second to add it. Letters join together; press Space between words.</span>
       </div>
     </section>
   </div>
@@ -113,13 +114,34 @@
     </section>
 
     <section class="card">
-      <h2>Built-in Signs</h2>
+      <h2>Built-in Signs (ASL, static)</h2>
+      <div class="mut" style="margin-bottom:6px"><b>Letters</b></div>
       <div class="chips" style="margin-top:0">
-        <span class="chip">Hello / Stop</span><span class="chip">Fist (A)</span><span class="chip">Thumbs Up</span>
-        <span class="chip">One</span><span class="chip">Peace / Two</span><span class="chip">Three</span>
-        <span class="chip">Four</span><span class="chip">I Love You</span><span class="chip">Call Me</span>
-        <span class="chip">Rock</span><span class="chip">L</span><span class="chip">OK</span>
+        <span class="chip">A</span><span class="chip">B</span><span class="chip">D</span><span class="chip">F</span>
+        <span class="chip">I</span><span class="chip">L</span><span class="chip">O</span><span class="chip">S</span>
+        <span class="chip">U</span><span class="chip">V</span><span class="chip">W</span><span class="chip">Y</span>
       </div>
+      <div class="mut" style="margin:10px 0 6px"><b>Numbers</b></div>
+      <div class="chips" style="margin-top:0">
+        <span class="chip">1</span><span class="chip">2</span><span class="chip">3</span><span class="chip">4</span><span class="chip">5</span>
+      </div>
+      <div class="mut" style="margin:10px 0 6px"><b>Daily words (hand shape)</b></div>
+      <div class="chips" style="margin-top:0">
+        <span class="chip">Hello</span><span class="chip">Stop</span><span class="chip">I Love You</span>
+        <span class="chip">Call Me</span><span class="chip">OK</span><span class="chip">Thumbs Up</span>
+        <span class="chip">Thumbs Down</span><span class="chip">Rock</span><span class="chip">Point</span>
+        <span class="chip">Good</span><span class="chip">Bad</span><span class="chip">Eat / Food</span>
+      </div>
+      <div class="mut" style="margin:10px 0 6px"><b>Daily words (with motion)</b></div>
+      <div class="chips" style="margin-top:0">
+        <span class="chip">Yes – fist nodding up/down</span>
+        <span class="chip">No – index finger wagging side to side</span>
+        <span class="chip">Hello / Bye – open hand waving</span>
+        <span class="chip">Please – flat hand circling</span>
+        <span class="chip">Sorry – fist circling</span>
+        <span class="chip">Thank you – flat hand swept downward</span>
+      </div>
+      <p class="mut" style="margin-bottom:0">Other letters (C, E, G, H, K, M, N, P, Q, R, T, X) look too similar for simple rules, so record them with <b>Train Your Own Signs</b>. J and Z need motion.</p>
     </section>
   </div>
 </main>
@@ -172,24 +194,45 @@
     const idx=ext(8,6),mid=ext(12,10),rng=ext(16,14),pky=ext(20,18);
     const thumb=d2(lm[4],lm[17])>d2(lm[3],lm[17])*1.12&&d2(lm[4],lm[5])>size*0.45;
     const n=[idx,mid,rng,pky].filter(Boolean).length;
-    if(d2(lm[4],lm[8])<size*0.35&&mid&&rng&&pky)return 'OK';
-    if(thumb&&n===4)return 'Hello / Stop';
-    if(!thumb&&n===4)return 'Four';
-    if(!thumb&&idx&&mid&&rng&&!pky)return 'Three';
-    if(!thumb&&idx&&mid&&!rng&&!pky)return 'Peace / Two';
-    if(!thumb&&idx&&!mid&&!rng&&!pky)return 'One';
+    const spread=d2(lm[8],lm[20])/size;          // how far apart index and pinky tips are
+    const gap=d2(lm[8],lm[12])/size;             // gap between index and middle tips
+    // Eat / Food : all finger tips bunched together with the thumb (flat-O, pointing to mouth)
+    if(d2(lm[4],lm[8])<size*0.45&&d2(lm[4],lm[12])<size*0.45&&d2(lm[4],lm[16])<size*0.5&&d2(lm[4],lm[20])<size*0.55&&d2(lm[12],w)>size*1.0&&d2(lm[8],w)>size*0.9)return 'Eat / Food';
+    // F / OK : thumb and index make a circle, other three fingers up
+    if(d2(lm[4],lm[8])<size*0.35&&mid&&rng&&pky)return 'F / OK';
+    // O : all finger tips curve round to meet the thumb
+    if(!(mid&&rng&&pky)&&d2(lm[4],lm[8])<size*0.45&&d2(lm[4],lm[12])<size*0.5&&d2(lm[8],w)>size*0.95&&d2(lm[12],w)>size*0.95)return 'O';
+    if(thumb&&n===4)return spread>1.05?'5 / Hello':'Stop / Flat hand';
+    if(!thumb&&n===4)return spread>1.05?'4 / Four':'B';
+    if(!thumb&&idx&&mid&&rng&&!pky)return 'W';
+    if(thumb&&idx&&mid&&!rng&&!pky)return '3 (thumb out)';
+    if(!thumb&&idx&&mid&&!rng&&!pky)return gap>0.45?'V / 2 / Peace':'U';
+    if(!thumb&&idx&&!mid&&!rng&&!pky)return '1 / D / Point';
     if(thumb&&idx&&!mid&&!rng&&pky)return 'I Love You';
     if(!thumb&&idx&&!mid&&!rng&&pky)return 'Rock';
-    if(thumb&&!idx&&!mid&&!rng&&pky)return 'Call Me';
+    if(thumb&&!idx&&!mid&&!rng&&pky)return 'Y / Call Me';
+    if(!thumb&&!idx&&!mid&&!rng&&pky)return 'I';
     if(thumb&&idx&&!mid&&!rng&&!pky)return 'L';
-    if(thumb&&n===0)return lm[4].y<lm[3].y?'Thumbs Up':'Thumb';
-    if(!thumb&&n===0)return 'Fist (A)';
+    if(thumb&&n===0){
+      if(lm[4].y<lm[5].y-size*0.5)return 'Good / Thumbs Up';
+      if(lm[4].y>w.y+size*0.3)return 'Bad / Thumbs Down';
+      return 'A';
+    }
+    if(!thumb&&n===0)return 'S / Fist';
     return null;
   }
 
   /* ---- State ---- */
   let hands=null,running=false,recording=false,recTick=0,stream=null;
-  const hist=[],words=[];
+  const hist=[];
+  let text='';
+  function addToken(lab){
+    const t=lab.split(' / ')[0].trim();
+    if(t==='Unknown')return;
+    if(t.length===1&&/[A-Z0-9]/.test(t))text+=t;
+    else text+=(text&&!text.endsWith(' ')?' ':'')+t+' ';
+    $('sentence').textContent=text;
+  }
   let lastAdded='',stable=0,lastStable='';
 
   function resetOut(msg){$('label').textContent='—';$('sub').textContent=msg;$('probs').innerHTML='';}
@@ -198,12 +241,47 @@
     $('probs').innerHTML=arr.map(([k,v])=>`<div class="prob"><span>${k}</span><div class="t"><i style="width:${(v*100).toFixed(0)}%"></i></div><span>${(v*100).toFixed(0)}%</span></div>`).join('');
   }
 
+
+  /* ---- Motion gestures (daily words) ---- */
+  const traj=[];let motionLabel='',motionUntil=0,lastMotionT=0;
+  function zig(a,thr){
+    let dir=0,ext=a[0],rev=0;
+    for(const v of a){
+      if(dir===0){if(v>ext+thr){dir=1;ext=v;}else if(v<ext-thr){dir=-1;ext=v;}}
+      else if(dir===1){if(v>ext)ext=v;else if(v<ext-thr){rev++;dir=-1;ext=v;}}
+      else{if(v<ext)ext=v;else if(v>ext+thr){rev++;dir=1;ext=v;}}
+    }
+    return rev;
+  }
+  function analyseMotion(tr,lab){
+    if(tr.length<8)return {g:null,moving:false};
+    const last=tr[tr.length-1].t,span=last-tr[0].t;
+    const ms=tr.reduce((a,p)=>a+p.s,0)/tr.length||0.1;
+    const pt=lab.startsWith('1 /');   // pointing finger: follow the fingertip, not the wrist
+    const xs=tr.map(p=>(pt?p.tx:p.x)/ms),ys=tr.map(p=>(pt?p.ty:p.y)/ms);
+    const range=a=>Math.max(...a)-Math.min(...a);
+    const ax=range(xs),ay=range(ys);
+    const rec=tr.filter(p=>p.t>last-500);
+    const moving=range(rec.map(p=>(pt?p.tx:p.x)/ms))>0.5||range(rec.map(p=>(pt?p.ty:p.y)/ms))>0.5;
+    const rx=zig(xs,0.2),ry=zig(ys,0.2);
+    const open=/^(5|4|B|Stop)/.test(lab),fist=/^(S|A)( |$)/.test(lab),point=lab.startsWith('1 /');
+    let g=null;
+    if(span>=700){
+      if(point&&rx>=3&&ax>0.7&&ay<ax*0.6)g='No';
+      else if(open&&rx>=3&&ax>0.9&&ay<ax*0.5)g='Hello / Bye (wave)';
+      else if((open||fist)&&rx>=2&&ry>=2&&ax>0.6&&ay>0.6)g=open?'Please':'Sorry';
+      else if(fist&&ry>=2&&ay>0.4&&ax<ay*0.7)g='Yes';
+      else if(open&&/^(B|Stop)/.test(lab)&&(ys[ys.length-1]-ys[0])>1.0&&ax<0.7&&ry<=1)g='Thank you';
+    }
+    return {g,moving};
+  }
+
   function onResults(res){
     if(canvas.width!==video.videoWidth){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}
     const W=canvas.width,H=canvas.height;
     ctx.clearRect(0,0,W,H);
     const L=res.multiHandLandmarks&&res.multiHandLandmarks[0];
-    if(!L){resetOut('No hand detected');hist.length=0;stable=0;lastAdded='';return;}
+    if(!L){resetOut('No hand detected');hist.length=0;traj.length=0;stable=0;lastAdded='';return;}
     const eng=$('engine').value,f=features(L);
     if(recording){
       const name=$('className').value.trim();
@@ -221,12 +299,25 @@
     const cnt={};hist.forEach(h=>cnt[h]=(cnt[h]||0)+1);
     const lab=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
     const conf=out.conf*(cnt[lab]/hist.length);
-    drawHand(L,W,H,lab+'  '+(conf*100).toFixed(0)+'%',true);
-    $('label').textContent=lab;
-    $('sub').textContent='Confidence: '+(conf*100).toFixed(0)+'%';
-    setProbs(out.probs);
-    if(lab===lastStable&&lab!=='Unknown'&&conf>0.6)stable++;else{stable=0;lastStable=lab;}
-    if(stable===30&&lab!==lastAdded){lastAdded=lab;words.push(lab);$('sentence').textContent=words.join(' ');}
+    let shownLab=lab,shownConf=conf,shownProbs=out.probs,moving=false;
+    const now=performance.now();
+    if(eng==='rules'){
+      traj.push({t:now,x:L[0].x,y:L[0].y,tx:L[8].x,ty:L[8].y,s:d2(L[0],L[9])});
+      while(traj.length&&now-traj[0].t>1400)traj.shift();
+      const m=analyseMotion(traj,lab);
+      moving=m.moving;
+      if(m.g&&now-lastMotionT>1800){
+        lastMotionT=now;motionLabel=m.g;motionUntil=now+1600;traj.length=0;
+        addToken(m.g);
+      }
+      if(now<motionUntil){shownLab=motionLabel;shownConf=0.9;shownProbs={[motionLabel]:0.9};}
+    }
+    drawHand(L,W,H,shownLab+'  '+(shownConf*100).toFixed(0)+'%',true);
+    $('label').textContent=shownLab;
+    $('sub').textContent='Confidence: '+(shownConf*100).toFixed(0)+'%';
+    setProbs(shownProbs);
+    if(!moving&&now>=motionUntil&&lab===lastStable&&lab!=='Unknown'&&conf>0.6)stable++;else{stable=0;lastStable=lab;}
+    if(stable===30&&lab!==lastAdded){lastAdded=lab;addToken(lab);}
   }
 
   function drawHand(L,W,H,text,ok){
@@ -281,50 +372,4 @@
     video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
     $('idle').style.display='grid';$('startBtn').textContent='Start Camera';resetOut('Camera stopped');
   };
-  $('engine').onchange=()=>{hist.length=0;};
-
-  /* ---- Training ---- */
-  const rb=$('recBtn');
-  const startRec=e=>{e.preventDefault();
-    if(!$('className').value.trim()){notice('Type a sign name first.');return;}
-    if(!running){notice('Start the camera first.');return;}
-    notice('');recording=true;rb.textContent='Recording…';$('recTag').style.display='block';};
-  const stopRec=()=>{if(recording){recording=false;rb.textContent='Hold to Record';$('recTag').style.display='none';persist();}};
-  rb.addEventListener('pointerdown',startRec);
-  window.addEventListener('pointerup',stopRec);
-  rb.addEventListener('pointerleave',stopRec);
-
-  $('resetBtn').onclick=()=>{if(confirm('Delete all recorded samples?')){samples=[];persist();renderClasses();$('evalBox').style.display='none';}};
-  $('saveBtn').onclick=()=>{
-    const a=document.createElement('a');
-    a.href=URL.createObjectURL(new Blob([JSON.stringify(samples)],{type:'application/json'}));
-    a.download='sign_model.json';a.click();
-  };
-  $('loadBtn').onclick=()=>$('fileIn').click();
-  $('fileIn').onchange=e=>{
-    const fl=e.target.files[0];if(!fl)return;
-    const r=new FileReader();
-    r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d)){samples=d;persist();renderClasses();}}catch(x){notice('Invalid model file.');}};
-    r.readAsText(fl);
-  };
-  $('evalBtn').onclick=()=>{
-    if(Object.keys(classCounts()).length<2){notice('Record at least 2 different signs first.');return;}
-    notice('');
-    const hit={},tot={};let ok=0;
-    for(let i=0;i<samples.length;i++){
-      const r=knn(samples[i].f,5,i),y=samples[i].y;
-      tot[y]=(tot[y]||0)+1;
-      if(r.label===y){hit[y]=(hit[y]||0)+1;ok++;}
-    }
-    $('evalAcc').textContent=(ok/samples.length*100).toFixed(1)+'%';
-    $('evalBody').innerHTML=Object.keys(tot).map(k=>`<tr><td>${k}</td><td>${tot[k]}</td><td>${((hit[k]||0)/tot[k]*100).toFixed(1)}%</td></tr>`).join('');
-    $('evalBox').style.display='block';
-  };
-
-  /* ---- Sentence ---- */
-  $('clearSentence').onclick=()=>{words.length=0;lastAdded='';$('sentence').textContent='';};
-  $('speakBtn').onclick=()=>{const t=words.join(' ');if(t&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(t));};
-})();
-</script>
-</body>
-</html>
+  $('eng
