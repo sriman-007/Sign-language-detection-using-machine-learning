@@ -1,0 +1,330 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Sign Language Detection using Machine Learning</title>
+<style>
+  :root{--bg:#f4f6fb;--card:#fff;--line:#e2e8f0;--txt:#0f172a;--mut:#64748b;--acc:#2563eb;--ok:#16a34a;--bad:#dc2626}
+  *{box-sizing:border-box}
+  body{margin:0;font-family:"Segoe UI",system-ui,-apple-system,Roboto,Arial,sans-serif;background:var(--bg);color:var(--txt);font-size:14px}
+  header{background:var(--card);border-bottom:1px solid var(--line);padding:14px 20px}
+  header h1{margin:0;font-size:19px}
+  header p{margin:3px 0 0;color:var(--mut);font-size:12.5px}
+  main{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr);gap:16px;padding:16px;max-width:1200px;margin:auto}
+  @media(max-width:900px){main{grid-template-columns:1fr}}
+  .col{display:flex;flex-direction:column;gap:16px;min-width:0}
+  .card{background:var(--card);border:1px solid var(--line);border-radius:12px;padding:16px;box-shadow:0 1px 3px rgba(15,23,42,.06)}
+  .card h2{margin:0 0 12px;font-size:12px;letter-spacing:1px;text-transform:uppercase;color:var(--mut)}
+  .stage{position:relative;background:#0f172a;border-radius:10px;overflow:hidden;aspect-ratio:4/3}
+  .stage video,.stage canvas{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;transform:scaleX(-1)}
+  .idle{position:absolute;inset:0;display:grid;place-items:center;text-align:center;color:#cbd5e1;padding:20px;z-index:2}
+  .rec-tag{position:absolute;right:10px;top:10px;z-index:3;background:var(--bad);color:#fff;font-size:11px;font-weight:700;padding:4px 10px;border-radius:6px;display:none}
+  .row{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-top:12px}
+  button,select,input{font:inherit;color:var(--txt);background:#fff;border:1px solid var(--line);border-radius:8px;padding:9px 14px}
+  button{cursor:pointer}
+  button:hover{border-color:var(--acc)}
+  .primary{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:600}
+  .danger{background:var(--bad);border-color:var(--bad);color:#fff;font-weight:600}
+  .notice{display:none;margin-top:12px;padding:12px;border-radius:8px;background:#fef2f2;border:1px solid #fecaca;color:#991b1b;font-size:13px;line-height:1.5}
+  .big{text-align:center;padding:4px 0}
+  .big .lab{font-size:36px;font-weight:800;min-height:48px;color:var(--acc)}
+  .big .sub{color:var(--mut);font-size:13px}
+  .prob{display:grid;grid-template-columns:100px 1fr 44px;gap:10px;align-items:center;margin:8px 0;font-size:13px}
+  .prob .t{height:8px;background:#e8edf5;border-radius:6px;overflow:hidden}
+  .prob .t i{display:block;height:100%;background:var(--acc);width:0}
+  .prob span:first-child{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .sentence{min-height:48px;background:#f8fafc;border:1px dashed #cbd5e1;border-radius:8px;padding:12px;font-size:18px}
+  .mut{color:var(--mut);font-size:12.5px;line-height:1.55}
+  .chips{display:flex;gap:6px;flex-wrap:wrap;margin-top:10px}
+  .chip{background:#f1f5f9;border:1px solid var(--line);border-radius:999px;padding:4px 11px;font-size:12px}
+  table{width:100%;border-collapse:collapse;font-size:13px;margin-top:6px}
+  th{color:var(--mut);text-align:left;padding:6px 8px;border-bottom:1px solid var(--line);font-size:11px;text-transform:uppercase}
+  td{padding:7px 8px;border-bottom:1px solid #f1f5f9}
+  .acc-big{font-size:30px;font-weight:800;color:var(--ok)}
+</style>
+</head>
+<body>
+<header>
+  <h1>Sign Language Detection using Machine Learning</h1>
+  <p>Real-time hand landmark detection with a KNN classifier</p>
+</header>
+
+<main>
+  <div class="col">
+    <section class="card">
+      <h2>Live Camera</h2>
+      <div class="stage">
+        <video id="video" autoplay playsinline muted></video>
+        <canvas id="overlay"></canvas>
+        <div class="rec-tag" id="recTag">● RECORDING</div>
+        <div class="idle" id="idle">Click “Start Camera” to begin</div>
+      </div>
+      <div class="notice" id="notice"></div>
+      <div class="row">
+        <button class="primary" id="startBtn">Start Camera</button>
+        <button id="stopBtn">Stop</button>
+        <select id="engine">
+          <option value="rules">Built-in signs</option>
+          <option value="ml">My trained ML model</option>
+        </select>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Prediction</h2>
+      <div class="big"><div class="lab" id="label">—</div><div class="sub" id="sub">Waiting for hand…</div></div>
+      <div id="probs" style="margin-top:10px"></div>
+    </section>
+
+    <section class="card">
+      <h2>Sentence Builder</h2>
+      <div class="sentence" id="sentence"></div>
+      <div class="row">
+        <button id="speakBtn">Speak</button>
+        <button id="clearSentence">Clear</button>
+        <span class="mut">Hold a sign steady for about 1 second to add it.</span>
+      </div>
+    </section>
+  </div>
+
+  <div class="col">
+    <section class="card">
+      <h2>Train Your Own Signs</h2>
+      <div class="row" style="margin-top:0">
+        <input id="className" placeholder="Sign name e.g. Hello" style="flex:1;min-width:140px">
+        <button class="danger" id="recBtn">Hold to Record</button>
+      </div>
+      <p class="mut">Show the sign and hold the red button for 2–3 seconds. Record at least 2 signs, then choose “My trained ML model”.</p>
+      <div class="chips" id="classes"></div>
+      <div class="row">
+        <button id="evalBtn">Evaluate</button>
+        <button id="saveBtn">Export</button>
+        <button id="loadBtn">Import</button>
+        <button id="resetBtn">Reset</button>
+        <input type="file" id="fileIn" accept=".json" hidden>
+      </div>
+      <div class="mut" id="mlInfo" style="margin-top:8px">Samples: 0</div>
+      <div id="evalBox" style="display:none;margin-top:12px">
+        <div class="mut">Leave-one-out cross-validation accuracy</div>
+        <div class="acc-big" id="evalAcc">0%</div>
+        <table><thead><tr><th>Sign</th><th>Samples</th><th>Accuracy</th></tr></thead><tbody id="evalBody"></tbody></table>
+      </div>
+    </section>
+
+    <section class="card">
+      <h2>Built-in Signs</h2>
+      <div class="chips" style="margin-top:0">
+        <span class="chip">Hello / Stop</span><span class="chip">Fist (A)</span><span class="chip">Thumbs Up</span>
+        <span class="chip">One</span><span class="chip">Peace / Two</span><span class="chip">Three</span>
+        <span class="chip">Four</span><span class="chip">I Love You</span><span class="chip">Call Me</span>
+        <span class="chip">Rock</span><span class="chip">L</span><span class="chip">OK</span>
+      </div>
+    </section>
+  </div>
+</main>
+
+<script src="https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/hands.js" crossorigin="anonymous"></script>
+<script>
+(function(){
+  const $=id=>document.getElementById(id);
+  const video=$('video'),canvas=$('overlay'),ctx=canvas.getContext('2d');
+  const CONN=[[0,1],[1,2],[2,3],[3,4],[0,5],[5,6],[6,7],[7,8],[5,9],[9,10],[10,11],[11,12],[9,13],[13,14],[14,15],[15,16],[13,17],[17,18],[18,19],[19,20],[0,17]];
+
+  function notice(msg){const n=$('notice');n.innerHTML=msg;n.style.display=msg?'block':'none';}
+
+  /* ---- KNN ---- */
+  let samples=[];
+  try{const s=localStorage.getItem('sld_samples_final');if(s)samples=JSON.parse(s);}catch(e){}
+  const persist=()=>{try{localStorage.setItem('sld_samples_final',JSON.stringify(samples));}catch(e){}};
+  function features(lm){
+    const w=lm[0],size=Math.hypot(lm[9].x-w.x,lm[9].y-w.y,(lm[9].z||0)-(w.z||0))||1,f=[];
+    for(const p of lm)f.push((p.x-w.x)/size,(p.y-w.y)/size,((p.z||0)-(w.z||0))/size);
+    return f;
+  }
+  function classCounts(){const c={};samples.forEach(s=>c[s.y]=(c[s.y]||0)+1);return c;}
+  function knn(f,k=5,skip=-1){
+    const ds=[];
+    for(let j=0;j<samples.length;j++){
+      if(j===skip)continue;
+      let d=0;const sf=samples[j].f;
+      for(let i=0;i<63;i++){const t=sf[i]-f[i];d+=t*t;}
+      ds.push({d:Math.sqrt(d),y:samples[j].y});
+    }
+    ds.sort((a,b)=>a.d-b.d);
+    const votes={};let tot=0;
+    ds.slice(0,k).forEach(t=>{const w=1/(t.d+0.05);votes[t.y]=(votes[t.y]||0)+w;tot+=w;});
+    let best=null;for(const y in votes){votes[y]/=tot;if(!best||votes[y]>votes[best])best=y;}
+    return {label:best,conf:votes[best],probs:votes};
+  }
+  function renderClasses(){
+    const c=classCounts(),box=$('classes');box.innerHTML='';
+    Object.keys(c).forEach(k=>{const d=document.createElement('span');d.className='chip';d.textContent=k+' · '+c[k];box.appendChild(d);});
+    $('mlInfo').textContent='Samples: '+samples.length+'  |  Signs: '+Object.keys(c).length;
+  }
+  renderClasses();
+
+  /* ---- Built-in rules ---- */
+  const d2=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+  function rules(lm){
+    const w=lm[0],size=d2(w,lm[9])||1;
+    const ext=(t,p)=>d2(lm[t],w)>d2(lm[p],w)*1.08;
+    const idx=ext(8,6),mid=ext(12,10),rng=ext(16,14),pky=ext(20,18);
+    const thumb=d2(lm[4],lm[17])>d2(lm[3],lm[17])*1.12&&d2(lm[4],lm[5])>size*0.45;
+    const n=[idx,mid,rng,pky].filter(Boolean).length;
+    if(d2(lm[4],lm[8])<size*0.35&&mid&&rng&&pky)return 'OK';
+    if(thumb&&n===4)return 'Hello / Stop';
+    if(!thumb&&n===4)return 'Four';
+    if(!thumb&&idx&&mid&&rng&&!pky)return 'Three';
+    if(!thumb&&idx&&mid&&!rng&&!pky)return 'Peace / Two';
+    if(!thumb&&idx&&!mid&&!rng&&!pky)return 'One';
+    if(thumb&&idx&&!mid&&!rng&&pky)return 'I Love You';
+    if(!thumb&&idx&&!mid&&!rng&&pky)return 'Rock';
+    if(thumb&&!idx&&!mid&&!rng&&pky)return 'Call Me';
+    if(thumb&&idx&&!mid&&!rng&&!pky)return 'L';
+    if(thumb&&n===0)return lm[4].y<lm[3].y?'Thumbs Up':'Thumb';
+    if(!thumb&&n===0)return 'Fist (A)';
+    return null;
+  }
+
+  /* ---- State ---- */
+  let hands=null,running=false,recording=false,recTick=0,stream=null;
+  const hist=[],words=[];
+  let lastAdded='',stable=0,lastStable='';
+
+  function resetOut(msg){$('label').textContent='—';$('sub').textContent=msg;$('probs').innerHTML='';}
+  function setProbs(map){
+    const arr=Object.entries(map).sort((a,b)=>b[1]-a[1]).slice(0,4);
+    $('probs').innerHTML=arr.map(([k,v])=>`<div class="prob"><span>${k}</span><div class="t"><i style="width:${(v*100).toFixed(0)}%"></i></div><span>${(v*100).toFixed(0)}%</span></div>`).join('');
+  }
+
+  function onResults(res){
+    if(canvas.width!==video.videoWidth){canvas.width=video.videoWidth;canvas.height=video.videoHeight;}
+    const W=canvas.width,H=canvas.height;
+    ctx.clearRect(0,0,W,H);
+    const L=res.multiHandLandmarks&&res.multiHandLandmarks[0];
+    if(!L){resetOut('No hand detected');hist.length=0;stable=0;lastAdded='';return;}
+    const eng=$('engine').value,f=features(L);
+    if(recording){
+      const name=$('className').value.trim();
+      if(name&&(++recTick%2===0)){samples.push({f:f.map(v=>+v.toFixed(4)),y:name});renderClasses();}
+    }
+    let out;
+    if(eng==='ml'){
+      if(Object.keys(classCounts()).length<2){drawHand(L,W,H,'',false);resetOut('Record at least 2 signs to use the ML model');return;}
+      out=knn(f);
+    }else{
+      const r=rules(L);
+      out=r?{label:r,conf:0.92,probs:{[r]:0.92}}:{label:'Unknown',conf:0.3,probs:{Unknown:0.3}};
+    }
+    hist.push(out.label);if(hist.length>8)hist.shift();
+    const cnt={};hist.forEach(h=>cnt[h]=(cnt[h]||0)+1);
+    const lab=Object.keys(cnt).sort((a,b)=>cnt[b]-cnt[a])[0];
+    const conf=out.conf*(cnt[lab]/hist.length);
+    drawHand(L,W,H,lab+'  '+(conf*100).toFixed(0)+'%',true);
+    $('label').textContent=lab;
+    $('sub').textContent='Confidence: '+(conf*100).toFixed(0)+'%';
+    setProbs(out.probs);
+    if(lab===lastStable&&lab!=='Unknown'&&conf>0.6)stable++;else{stable=0;lastStable=lab;}
+    if(stable===30&&lab!==lastAdded){lastAdded=lab;words.push(lab);$('sentence').textContent=words.join(' ');}
+  }
+
+  function drawHand(L,W,H,text,ok){
+    ctx.lineWidth=3;ctx.strokeStyle='#38bdf8';
+    CONN.forEach(([a,b])=>{ctx.beginPath();ctx.moveTo(L[a].x*W,L[a].y*H);ctx.lineTo(L[b].x*W,L[b].y*H);ctx.stroke();});
+    ctx.fillStyle='#f59e0b';
+    L.forEach(p=>{ctx.beginPath();ctx.arc(p.x*W,p.y*H,4,0,7);ctx.fill();});
+    if(!text)return;
+    let x1=1,y1=1,x2=0,y2=0;
+    L.forEach(p=>{x1=Math.min(x1,p.x);y1=Math.min(y1,p.y);x2=Math.max(x2,p.x);y2=Math.max(y2,p.y);});
+    const pad=0.03;x1=Math.max(0,x1-pad)*W;y1=Math.max(0,y1-pad)*H;x2=Math.min(1,x2+pad)*W;y2=Math.min(1,y2+pad)*H;
+    ctx.strokeStyle='#22c55e';ctx.lineWidth=3;ctx.strokeRect(x1,y1,x2-x1,y2-y1);
+    ctx.save();ctx.translate(x2,Math.max(26,y1));ctx.scale(-1,1);
+    ctx.font='bold 18px Segoe UI, Arial, sans-serif';
+    const tw=ctx.measureText(text).width+16;
+    ctx.fillStyle='#22c55e';ctx.fillRect(0,-26,tw,26);
+    ctx.fillStyle='#052e16';ctx.fillText(text,8,-7);
+    ctx.restore();
+  }
+
+  async function loop(){
+    if(!running)return;
+    if(video.readyState>=2){try{await hands.send({image:video});}catch(e){console.error(e);}}
+    requestAnimationFrame(loop);
+  }
+
+  $('startBtn').onclick=async()=>{
+    if(running)return;
+    notice('');
+    if(typeof Hands==='undefined'){notice('<b>Hand-tracking model could not load.</b> Internet is needed once to load it. Check your connection and reload the page.');return;}
+    if(!window.isSecureContext||!navigator.mediaDevices||!navigator.mediaDevices.getUserMedia){
+      notice('<b>Camera is blocked on this address.</b> The page was opened from a file/app link (for example WhatsApp), which browsers do not allow to use the camera. Save the file first, then open it in Chrome on a laptop, or host it on a free https site (Netlify Drop / GitHub Pages).');
+      return;
+    }
+    try{
+      stream=await navigator.mediaDevices.getUserMedia({video:{width:640,height:480,facingMode:'user'},audio:false});
+      video.srcObject=stream;await video.play();
+      if(!hands){
+        hands=new Hands({locateFile:f=>'https://cdn.jsdelivr.net/npm/@mediapipe/hands@0.4.1675469240/'+f});
+        hands.setOptions({maxNumHands:1,modelComplexity:1,minDetectionConfidence:0.6,minTrackingConfidence:0.5});
+        hands.onResults(onResults);
+      }
+      running=true;$('idle').style.display='none';$('startBtn').textContent='Camera running';loop();
+    }catch(e){
+      if(e&&e.name==='NotAllowedError')notice('<b>Camera permission denied.</b> Tap the lock icon in the address bar → Permissions → allow Camera, then reload. If the page was opened from WhatsApp or a file manager, host it on a free https site or open it on a laptop in Chrome.');
+      else if(e&&e.name==='NotFoundError')notice('<b>No camera found</b> on this device.');
+      else notice('<b>Could not start the camera:</b> '+(e&&e.message?e.message:e));
+    }
+  };
+  $('stopBtn').onclick=()=>{
+    running=false;if(stream)stream.getTracks().forEach(t=>t.stop());
+    video.srcObject=null;ctx.clearRect(0,0,canvas.width,canvas.height);
+    $('idle').style.display='grid';$('startBtn').textContent='Start Camera';resetOut('Camera stopped');
+  };
+  $('engine').onchange=()=>{hist.length=0;};
+
+  /* ---- Training ---- */
+  const rb=$('recBtn');
+  const startRec=e=>{e.preventDefault();
+    if(!$('className').value.trim()){notice('Type a sign name first.');return;}
+    if(!running){notice('Start the camera first.');return;}
+    notice('');recording=true;rb.textContent='Recording…';$('recTag').style.display='block';};
+  const stopRec=()=>{if(recording){recording=false;rb.textContent='Hold to Record';$('recTag').style.display='none';persist();}};
+  rb.addEventListener('pointerdown',startRec);
+  window.addEventListener('pointerup',stopRec);
+  rb.addEventListener('pointerleave',stopRec);
+
+  $('resetBtn').onclick=()=>{if(confirm('Delete all recorded samples?')){samples=[];persist();renderClasses();$('evalBox').style.display='none';}};
+  $('saveBtn').onclick=()=>{
+    const a=document.createElement('a');
+    a.href=URL.createObjectURL(new Blob([JSON.stringify(samples)],{type:'application/json'}));
+    a.download='sign_model.json';a.click();
+  };
+  $('loadBtn').onclick=()=>$('fileIn').click();
+  $('fileIn').onchange=e=>{
+    const fl=e.target.files[0];if(!fl)return;
+    const r=new FileReader();
+    r.onload=()=>{try{const d=JSON.parse(r.result);if(Array.isArray(d)){samples=d;persist();renderClasses();}}catch(x){notice('Invalid model file.');}};
+    r.readAsText(fl);
+  };
+  $('evalBtn').onclick=()=>{
+    if(Object.keys(classCounts()).length<2){notice('Record at least 2 different signs first.');return;}
+    notice('');
+    const hit={},tot={};let ok=0;
+    for(let i=0;i<samples.length;i++){
+      const r=knn(samples[i].f,5,i),y=samples[i].y;
+      tot[y]=(tot[y]||0)+1;
+      if(r.label===y){hit[y]=(hit[y]||0)+1;ok++;}
+    }
+    $('evalAcc').textContent=(ok/samples.length*100).toFixed(1)+'%';
+    $('evalBody').innerHTML=Object.keys(tot).map(k=>`<tr><td>${k}</td><td>${tot[k]}</td><td>${((hit[k]||0)/tot[k]*100).toFixed(1)}%</td></tr>`).join('');
+    $('evalBox').style.display='block';
+  };
+
+  /* ---- Sentence ---- */
+  $('clearSentence').onclick=()=>{words.length=0;lastAdded='';$('sentence').textContent='';};
+  $('speakBtn').onclick=()=>{const t=words.join(' ');if(t&&window.speechSynthesis)speechSynthesis.speak(new SpeechSynthesisUtterance(t));};
+})();
+</script>
+</body>
+</html>
